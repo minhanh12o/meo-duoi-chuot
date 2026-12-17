@@ -1,0 +1,94 @@
+{
+  "name": "meo-duoi-chuot",
+  "productName": "Meo Duoi Chuot",
+  "version": "0.1.0",
+  "description": "Mèo Đuổi Chuột: chú mèo sống trên màn hình máy tính",
+  "author": "Film Garden",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "win": "electron-builder --win",
+    "mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "koffi": "^3.5.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1"
+  },
+  "build": {
+    "appId": "vn.filmgarden.meoduoichuot",
+    "productName": "Meo Duoi Chuot",
+    "copyright": "Film Garden 2026",
+    "electronLanguages": [
+      "en-US",
+      "vi"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "npmRebuild": false,
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "!node_modules/@koromix/koffi-linux*/**",
+      "!**/koffi/{doc,src,vendor}/**"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "artifactName": "Meo-Duoi-Chuot-Windows-${version}.${ext}",
+      "files": [
+        {
+          "from": "node_modules/@koromix/koffi-win32-x64",
+          "to": "node_modules/@koromix/koffi-win32-x64"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Mèo Đuổi Chuột",
+      "uninstallDisplayName": "Mèo Đuổi Chuột",
+      "runAfterFinish": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "category": "public.app-category.entertainment",
+      "identity": "-",
+      "extendInfo": {
+        "LSUIElement": true,
+        "CFBundleDisplayName": "Mèo Đuổi Chuột"
+      },
+      "artifactName": "Meo-Duoi-Chuot-Mac-${arch}-${version}.${ext}"
+    },
+    "portable": {
+      "unpackDirName": "MeoDuoiChuot",
+      "requestExecutionLevel": "user"
+    },
+    "publish": null
+  }
+}

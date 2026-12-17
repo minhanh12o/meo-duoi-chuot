@@ -1,0 +1,46 @@
+name: Dong goi
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm i --no-save playwright-core@1.63.0
+      - run: npx electron-builder --mac --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Kiem tra chu ky va file dmg
+        run: |
+          for a in dist/mac*/*.app; do echo "$a"; codesign --verify --deep --strict --verbose=2 "$a"; codesign -dv "$a" 2>&1 | grep -E "Signature|Identifier"; done
+          hdiutil attach -nobrowse dist/*arm64*.dmg && ls -la /Volumes/*/
+      - name: Chay thu
+        run: node smoke.js "$(ls -d "$PWD"/dist/mac-arm64/*.app)/Contents/MacOS/Meo Duoi Chuot"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: 'dist/*.dmg' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-mac, path: shots }
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm i --no-save playwright-core@1.63.0
+      - run: npx electron-builder --win nsis --publish never
+      - name: Chay thu
+        run: node smoke.js "dist/win-unpacked/Meo Duoi Chuot.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: win, path: 'dist/*.exe' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-win, path: shots }
