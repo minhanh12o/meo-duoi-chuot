@@ -1,12 +1,13 @@
 name: Dong goi
 on:
-  push: { branches: [main] }
+  push: { branches: [mac-nhanh] }
   workflow_dispatch:
 permissions: { contents: write }
-concurrency: { group: dong-goi, cancel-in-progress: true }
+concurrency: { group: mac-nhanh, cancel-in-progress: true }
 jobs:
   mac:
-    runs-on: macos-15
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -20,42 +21,17 @@ jobs:
           for a in dist/mac*/*.app; do echo "$a"; codesign --verify --deep --strict --verbose=2 "$a"; codesign -dv "$a" 2>&1 | grep -E "Signature|Identifier"; done
           hdiutil attach -nobrowse dist/*arm64*.dmg && ls -la /Volumes/*/
       - name: Chay thu
-        run: node smoke.js "$(ls -d "$PWD"/dist/mac-arm64/*.app)/Contents/MacOS/Meo Duoi Chuot"
+        run: node smoke.js "$(ls -d "$PWD"/dist/mac$([ "$(uname -m)" = arm64 ] && echo -arm64)/*.app)/Contents/MacOS/Meo Duoi Chuot"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mac, path: 'dist/*.dmg' }
+        with: { name: 'mac-${{ matrix.os }}', path: 'dist/*.dmg' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots-mac, path: shots }
+        with: { name: 'shots-${{ matrix.os }}', path: shots }
       - name: Dua vao ban nhap
         if: always()
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view build-mac-$GITHUB_RUN_NUMBER >/dev/null 2>&1 || gh release create build-mac-$GITHUB_RUN_NUMBER --draft --title "build mac $GITHUB_RUN_NUMBER" --notes "Ban nhap de kiem tra"
-          gh release upload build-mac-$GITHUB_RUN_NUMBER dist/*.dmg shots/*.png
-  win:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
-      - run: npm i --no-save playwright-core@1.63.0
-      - run: npx electron-builder --win nsis --publish never
-      - name: Chay thu
-        run: node smoke.js "dist/win-unpacked/Meo Duoi Chuot.exe"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: win, path: 'dist/*.exe' }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: shots-win, path: shots }
-      - name: Dua vao ban nhap
-        if: always()
-        shell: bash
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh release view build-win-$GITHUB_RUN_NUMBER >/dev/null 2>&1 || gh release create build-win-$GITHUB_RUN_NUMBER --draft --title "build win $GITHUB_RUN_NUMBER" --notes "Ban nhap de kiem tra"
-          gh release upload build-win-$GITHUB_RUN_NUMBER dist/*.exe shots/*.png
+          gh release view build-${{ matrix.os }}-$GITHUB_RUN_NUMBER >/dev/null 2>&1 || gh release create build-${{ matrix.os }}-$GITHUB_RUN_NUMBER --draft --title "build mac $GITHUB_RUN_NUMBER" --notes "Ban nhap de kiem tra"
+          gh release upload build-${{ matrix.os }}-$GITHUB_RUN_NUMBER dist/*.dmg shots/*.png
