@@ -67,6 +67,6 @@ module.exports = function (skip) {
     if (process.env.MEO_WINDOWS) { const fs = require('fs'); return { read: () => JSON.parse(fs.readFileSync(process.env.MEO_WINDOWS)), stop() {} }; }
     if (process.platform === 'win32') return win32(skip);
     if (process.platform === 'darwin') return darwin();
-  } catch (e) { console.error('Khong doc duoc cua so:', e.message); }
+  } catch (e) { global.meoLoi = e.message; console.error('Khong doc duoc cua so:', e.message); }
   return { read: () => ({ list: [], front: null }), stop() {} };   /* meo van chay tren mep duoi man hinh */
 };

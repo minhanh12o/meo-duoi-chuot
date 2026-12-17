@@ -1,7 +1,7 @@
 {
   "name": "meo-duoi-chuot",
   "productName": "Meo Duoi Chuot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mèo Đuổi Chuột: chú mèo sống trên màn hình máy tính",
   "author": "Film Garden",
   "private": true,
@@ -36,7 +36,7 @@
       "src/**/*",
       "assets/**/*",
       "!node_modules/@koromix/koffi-linux*/**",
-      "!**/koffi/{doc,src,vendor}/**"
+      "!**/koffi/{doc,vendor}/**"
     ],
     "asarUnpack": [
       "**/*.node"
@@ -44,7 +44,7 @@
     "win": {
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]

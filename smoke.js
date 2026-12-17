@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   for (const w of [O, P]) w.on('pageerror', e => errs.push(e.message));
   const st = () => O.evaluate(() => ({ cats: DEMO.W.cats.map(c => c.st + ' ' + (c.x | 0) + ',' + (c.y | 0)), plats: DEMO.W.plats.map(p => [p.id, p.x | 0, p.y | 0, p.w | 0]), floor: DEMO.W.floor }));
   const vis = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(b => b.getTitle() + ':' + b.isVisible()));
-  const raw = reader.read(); console.log('windows read:', raw.list.length, JSON.stringify(raw.list.slice(0, 4)));
+  await wait(1000); const raw = reader.read(); const loi = await app.evaluate(() => global.meoLoi || null); console.log('loi doc cua so trong app:', loi); if (loi) errs.push(loi); console.log('windows read:', raw.list.length, JSON.stringify(raw.list.slice(0, 4)));
   const a = await st(); console.log('start', JSON.stringify(a), await vis());
   const b = await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(w => /panel/.test(w.webContents.getURL())); w.setBounds({ x: 80, y: 330, width: 392, height: 420 }); return w.getBounds(); });
   await wait(1500); const c = await st(); console.log('panel moved to', JSON.stringify(b), 'ledges', JSON.stringify(c.plats));
