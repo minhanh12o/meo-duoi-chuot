@@ -62,6 +62,7 @@ const V='#fffaf2',P_='patch',GROUPS=[
  ['laperm','LaPerm xoăn',{base:'#b77c50',mark:'#7b4a28',light:'#e6c6a2',pat:'solid',white:0,curl:1,eye:'#b6b848',fur:3,tail:1.5}],['snow','Snowshoe',{base:'#e9dccb',mark:'#5f4a3f',light:'#ffffff',pat:'point',socks:1,face:'tux',eye:'#4d9fe0',fur:1}],
  ['nebel','Nebelung',{base:'#7f8b9c',mark:'#6a7688',light:'#98a4b4',pat:'solid',white:0,eye:'#9cc45a',nose:'#5f6b7c',fur:3.6,tail:1.7,fat:.92}],['pixie','Pixie-bob',{base:'#a78662',mark:'#58412b',light:'#e2cfae',pat:'spot',white:0,eye:'#c9ab3c',fur:2.4,tail:.3,ear:'tuft',size:1.1}],
  ['lykoi','Lykoi (mèo sói)',{base:'#5d5a60',mark:'#34323a',light:'#8d8a8f',pat:'tick',white:0,eye:'#e6b93c',nose:'#4a4448',fur:1.8,fat:.82,ear:'big'}]]]];
+if(root.PixelPets)GROUPS.unshift(root.PixelPets.group);
 const B=[];GROUPS.forEach(([gid,gn,l])=>l.forEach(([id,name,o])=>B.push({id,name,group:gid,g:{...D,...o}})));
 const COATS=[['#e8953a','#b9601c'],['#9a958c','#4e4a47'],['#f3d9b5','#cf9a62'],['#8792a0','#59636f'],['#34323d','#25232c'],['#fbf8f3','#d9cfc2'],['#a8714a','#63391f'],['#c9b8a6','#7d6757'],['#f0b878','#c9762f'],['#b48a9a','#7a5566']];
 const EYES=['#9db83a','#f0c63c','#5fb0dc','#e59a2e','#62b58f','#c98ad0','#4d9fe0'];
@@ -123,6 +124,7 @@ const ell=(c,x,y,a,b,r=0)=>{c.beginPath();c.ellipse(x,y,max(.01,a),max(.01,b),r,
 
 /* ---------- drawing ---------- */
 function draw(c,g,P,t,o={}){
+ if(g.pixel)return root.PixelPets.draw(c,g.pixel,P,t,o);
  const f=g.fur*P.puff,bald=g.pat==='bald',pt=g.pat==='point',edge=mix(g.base,'#1d1420',.42),far=mix(g.base,'#2a1a2c',.2),farM=mix(g.mark,'#2a1a2c',.2),
   sock=g.socks||g.white&&g.pat!=='solid'?g.light:pt?g.mark:g.pat==='solid'&&g.white?g.light:g.base,F=g.fat,L=g.leg;
  const drop=(1-L)*22*P.th,Y=y=>y+drop*clamp(-y/34,0,1);               /* short legs lower the body */
@@ -435,7 +437,7 @@ class Cat{
   const rt=s==='air'?clamp(Math.atan2(this.vy,abs(this.vx)+420)*.42,-.5,.45):0;this.rot+=(rt-this.rot)*(1-Math.exp(-dt*9));
   c.clearRect(0,0,BOX.w,BOX.h);c.save();c.globalAlpha=1;c.translate(BOX.ox,BOX.oy);
   if(s!=='air'&&s!=='held'&&s!=='box'){c.fillStyle='rgba(10,5,20,.2)';ell(c,0,1.5,44,4);c.fill()}
-  c.save();c.scale(fb,1);if(abs(this.rot)>.004){c.translate(0,-34);c.rotate(this.rot);c.translate(0,34)}o.fl=fl;if(abs(fl)<.34)o.fl=fl||.01;o.fb=fb;draw(c,this.g,d,t,o);c.restore();
+  c.save();c.scale(fb,1);if(abs(this.rot)>.004){c.translate(0,-34);c.rotate(this.rot);c.translate(0,34)}o.fl=fl;if(abs(fl)<.34)o.fl=fl||.01;o.fb=fb;o.phase=this.ph*2*PI;o.walk=this.gw;draw(c,this.g,d,t,o);c.restore();
   const X=d.kx*fl,Y=d.ky;this.fx=this.fx.filter(q=>(q.t+=dt)<1.9);for(const q of this.fx){const u=q.t/1.9,k=q.s*ss(0,.14,u);c.save();c.globalAlpha=1-u**3;c.translate(X+q.x+sin(q.t*4)*4+(q.k==='z'?u*14:0),Y-26-u*40);c.scale(k,k);
    if(q.k==='heart'){c.fillStyle='#ff5d73';c.beginPath();c.moveTo(0,6);c.bezierCurveTo(-12,-3,-6,-11,0,-4);c.bezierCurveTo(6,-11,12,-3,0,6);c.fill()}
    else if(q.k==='z'){c.strokeStyle='#fff';c.lineWidth=2.4;c.lineJoin='round';c.beginPath();c.moveTo(-4,-5);c.lineTo(4,-5);c.lineTo(-4,5);c.lineTo(4,5);c.stroke()}
