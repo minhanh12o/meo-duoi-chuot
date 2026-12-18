@@ -1,8 +1,8 @@
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, nativeImage, shell, net, Notification } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, nativeImage, shell, net, Notification, powerMonitor } = require('electron');
 const path = require('path'), fs = require('fs');
 const ledges = require('./ledges'), reader = require('./windows');
 const mac = process.platform === 'darwin', win = process.platform === 'win32', KEY = 'Control+Alt+M';
-const TOYS = [['yarn', 'Cuộn len'], ['laser', 'Đèn laser'], ['wand', 'Cần câu lông vũ'], ['fish', 'Thả cá'], ['box', 'Hộp carton'], ['bfly', 'Bướm'], ['plant', 'Chậu cây'], ['mug', 'Cốc cà phê']];
+const TOYS = [['yarn', 'Cuộn len'], ['ball', 'Bóng chuông'], ['mouse', 'Chuột bông'], ['laser', 'Đèn laser'], ['wand', 'Cần câu lông vũ'], ['fish', 'Thả cá'], ['bfly', 'Bướm'], ['plant', 'Chậu cây'], ['mug', 'Cốc cà phê']];
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 let over, panel, tray, wins, quitting = false, area, data = {}, live = { tool: null, live: [] }, hideFs = false, last = '', lastWins = '', timers = [];
@@ -85,6 +85,7 @@ function trayMenu() {
     ...(upd ? [{ label: `Có bản mới ${upd.v}: tải về`, click: openUpdate }, { type: 'separator' }] : []),
     { label: on() ? 'Đang chơi: ' + names : 'Mèo đang tắt', enabled: false },
     { label: on() ? 'Tắt mèo' : 'Bật mèo', accelerator: KEY, registerAccelerator: false, click: () => cmd('power', !on()) },
+    { label: 'Cho mèo ăn', enabled: on(), click: () => cmd('feed') },
     { label: 'Cho mèo ngủ yên', type: 'checkbox', checked: !!s.o?.nap, enabled: on(), click: () => cmd('opt', 'nap') },
     { type: 'separator' },
     { label: 'Số mèo', submenu: [1, 2, 3, 4, 5].map(n => ({ label: n + ' mèo', type: 'radio', checked: s.n === n, click: () => cmd('set', { n }) })) },
@@ -119,7 +120,7 @@ function look() {
 
 const from = (w, f) => (e, ...a) => { const x = w(); if (x && !x.isDestroyed() && e.sender === x.webContents) f(...a); };
 const O = f => from(() => over, f), P = f => from(() => panel, f);
-ipcMain.on('ready', O(() => { last = lastWins = ''; toOver('init', data.state || null, area.width, area.height); if (on()) show(); look(); }));
+ipcMain.on('ready', O(() => { last = lastWins = ''; toOver('init', data.state || null, area.width, area.height); clock(true); if (on()) show(); look(); }));
 ipcMain.on('state', O((s, l) => { data.state = s; live = l; if (s.on) show(); store(); ui(); }));
 ipcMain.on('hit', O(h => over.setIgnoreMouseEvents(!h)));
 ipcMain.on('idle', O(() => { over.setIgnoreMouseEvents(true); over.hide(); }));
@@ -127,12 +128,19 @@ ipcMain.on('panel', O(t => openPanel(t)));
 ipcMain.on('tip', O(m => panel && !panel.isDestroyed() && panel.isVisible() ? toPanel('tip', m) : toOver('tip', m)));
 ipcMain.on('panelReady', P(() => ui()));
 ipcMain.on('err', (e, m) => logErr(m));
+/* do an va giac ngu: luu thua thot, bao khi meo doi */
+let dirty = false;
+ipcMain.on('needs', O(p => { if (!p || !data.state) return; data.state.nd = p.nd; data.state.food = p.food; dirty = true; toPanel('needs', p); }));
+ipcMain.on('hungry', O(names => { if (!Notification.isSupported()) return; const n = new Notification({ title: 'Mèo đói rồi', body: String(names).slice(0, 80) + ' đang đói. Bấm để mở Nhà mèo rồi chọn Cho ăn.' }); n.on('click', () => openPanel('cat')); n.show(); }));
+/* dong ho cua meo chi chay khi nguoi dung dang dung may */
+let locked = false, asleep = false, liveNow = null;
+const clock = force => { let idle = 0; try { idle = powerMonitor.getSystemIdleTime(); } catch {} const v = !locked && !asleep && idle < 300; if (v !== liveNow || force) { liveNow = v; toOver('clock', v); } };
 ipcMain.on('cmd', P((n, ...a) => {
   if (n === 'check') return check(true);
   if (n === 'update') return openUpdate();
   if (n === 'opt' && a[0] === 'auto') { app.setLoginItemSettings({ openAtLogin: !!a[1], ...LOGIN }); ui(); return; }
   if (n === 'opt' && a[0] === 'fs') { data.fs = !!a[1]; store(); ui(); return; }
-  if (['power', 'toy', 'order', 'opt', 'set', 'choose'].includes(n)) cmd(n, ...a);
+  if (['power', 'toy', 'order', 'opt', 'set', 'choose', 'feed', 'furn', 'pers'].includes(n)) cmd(n, ...a);
 }));
 
 app.on('second-instance', () => openPanel());
@@ -146,7 +154,9 @@ app.whenReady().then(() => {
   load(); makeOverlay();
   tray = new Tray(icon(true)); if (!mac) tray.on('click', () => tray.popUpContextMenu()); trayMenu();
   if (!globalShortcut.register(KEY, () => cmd('power', !on()))) console.error('Phim tat dang bi ung dung khac dung');
-  timers.push(setInterval(poll, 16), setInterval(look, mac ? 100 : 50));
+  timers.push(setInterval(poll, 16), setInterval(look, mac ? 100 : 50), setInterval(() => clock(), 5000), setInterval(() => { if (dirty) { dirty = false; write(); } }, 30000));
+  powerMonitor.on('lock-screen', () => { locked = true; clock(); }); powerMonitor.on('unlock-screen', () => { locked = false; clock(); });
+  powerMonitor.on('suspend', () => { asleep = true; clock(); }); powerMonitor.on('resume', () => { asleep = false; clock(); });
   for (const e of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(e, () => { place(); trayMenu(); });
   if (!process.argv.includes('--hidden') && !app.getLoginItemSettings().wasOpenedAtLogin) openPanel();
 });
