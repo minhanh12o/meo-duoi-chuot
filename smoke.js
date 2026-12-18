@@ -20,6 +20,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   try { mac ? execSync('screencapture -x shots/mac.png') : execSync('powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save(\'shots/win.png\')"'); } catch (e) { console.log('no screenshot', e.message.slice(0, 120)); }
   await O.screenshot({ path: 'shots/overlay-' + process.platform + '.png', omitBackground: true }); await P.screenshot({ path: 'shots/panel-' + process.platform + '.png' });
   await P.click('#sw'); await wait(4000); const off = await vis(); console.log('off', off); await P.click('#sw'); await wait(1500); const on = await vis(); console.log('on', on, JSON.stringify((await st()).cats));
+  /* 45 giay quan sat 5 meo: dem trang thai khac nhau, do khung hinh, chup man hinh */
+  const seen = {}, f0 = await O.evaluate(() => DEMO.frames()), t0 = Date.now();
+  for (let i = 0; i < 90; i++) { await wait(500); const l = await O.evaluate(() => DEMO.W.cats.map(c => (c.task ? c.task.k : '-') + '/' + c.st)); l.forEach((v, j) => (seen[j] ??= new Set).add(v));
+    if (i % 30 === 29) try { mac ? execSync(`screencapture -x shots/mac-${i}.png`) : 0; } catch {} }
+  const fps = (await O.evaluate(() => DEMO.frames()) - f0) / ((Date.now() - t0) / 1000), info = await O.evaluate(() => ({ n: DEMO.W.cats.length, toys: DEMO.W.objs.map(o => o.k + ':' + (o.on === undefined ? 'air' : o.on === null ? 'floor' : 'ledge')) }));
+  const tricks = Object.values(seen).map(x => new Set([...x].map(v => v.split('/')[0])).size);
+  console.log('cats', info.n, 'toys', info.toys.join(' '), 'fps', fps.toFixed(1), 'distinct tricks per cat in 45s', tricks.join(','));
+  if (info.n !== 5) errs.push('so meo ' + info.n); if (fps < 30) errs.push('fps thap ' + fps.toFixed(1)); if (Math.min(...tricks) < 4) errs.push('it tro ' + tricks);
   reader.stop(); await app.close();
   const bad = [!raw.list.length && 'khong doc duoc cua so', !c.plats.length && 'khong co go cua so', off[0] === on[0] && off[1] === on[1] && 'bat tat khong doi', ...errs].filter(Boolean);
   console.log(bad.length ? 'PROBLEMS ' + JSON.stringify(bad) : 'ALL OK'); process.exit(bad.length ? 1 : 0);
