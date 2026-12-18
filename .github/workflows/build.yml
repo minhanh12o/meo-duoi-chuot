@@ -5,7 +5,19 @@ on:
 permissions: { contents: write }
 concurrency: { group: dong-goi, cancel-in-progress: true }
 jobs:
+  draft:
+    runs-on: ubuntu-latest
+    outputs: { tag: '${{ steps.t.outputs.tag }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          T=v$(node -p "require('./package.json').version")
+          echo "tag=$T" >> $GITHUB_OUTPUT
+          gh release view $T >/dev/null 2>&1 || gh release create $T --draft --target $GITHUB_SHA --title "Mèo Đuổi Chuột ${T#v}" --notes "Tác giả: Minh Anh (Minhanh12o)"
   mac:
+    needs: draft
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -30,11 +42,12 @@ jobs:
       - name: Dua vao ban nhap
         if: always()
         shell: bash
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', T: '${{ needs.draft.outputs.tag }}' }
         run: |
-          gh release view build-mac-$GITHUB_RUN_NUMBER >/dev/null 2>&1 || gh release create build-mac-$GITHUB_RUN_NUMBER --draft --title "build mac $GITHUB_RUN_NUMBER" --notes "Ban nhap de kiem tra"
-          gh release upload build-mac-$GITHUB_RUN_NUMBER dist/*.dmg shots/*.png
+          gh release upload $T dist/*.dmg --clobber
+          mkdir -p s2; for f in shots/*.png; do cp "$f" "s2/$RUNNER_OS-$(basename "$f")"; done; gh release upload $T s2/*.png --clobber || true
   win:
+    needs: draft
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -55,7 +68,7 @@ jobs:
       - name: Dua vao ban nhap
         if: always()
         shell: bash
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', T: '${{ needs.draft.outputs.tag }}' }
         run: |
-          gh release view build-win-$GITHUB_RUN_NUMBER >/dev/null 2>&1 || gh release create build-win-$GITHUB_RUN_NUMBER --draft --title "build win $GITHUB_RUN_NUMBER" --notes "Ban nhap de kiem tra"
-          gh release upload build-win-$GITHUB_RUN_NUMBER dist/*.exe shots/*.png
+          gh release upload $T dist/*.exe --clobber
+          mkdir -p s2; for f in shots/*.png; do cp "$f" "s2/$RUNNER_OS-$(basename "$f")"; done; gh release upload $T s2/*.png --clobber || true

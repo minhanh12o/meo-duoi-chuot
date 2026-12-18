@@ -1,6 +1,12 @@
 /* Lop phu trong suot: meo va do choi song o day */
 const $=i=>document.getElementById(i),E=MeoEngine,W=new E.World;W.opt.mark=true;
 const DP=Math.min(2.5,devicePixelRatio||1);
+const seen=new Set,report=e=>{const m=String(e&&(e.stack||e.message)||e).slice(0,900);if(seen.has(m)||seen.size>20)return;seen.add(m);try{api.send('err','overlay: '+m)}catch{}};addEventListener('error',e=>report(e.error||e.message));addEventListener('unhandledrejection',e=>report(e.reason));
+const KEYS=['yarn','plant','mug','box','bfly','fish'],num=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d};
+/* du lieu luu co the cu hoac hong: sua lai tung muc thay vi de meo bien mat */
+function clean(){const ok=a=>Array.isArray(a)&&typeof a[0]==='string'&&(a[0]==='x'||E.BREEDS.some(b=>b.id===a[0]))&&isFinite(+a[1]);
+ S.sl=(Array.isArray(S.sl)?S.sl:[]).slice(0,MAX).map((a,i)=>ok(a)?[a[0],+a[1],String(a[2]==null?DEF[i][2]:a[2]).slice(0,16)]:[...DEF[i]]);while(S.sl.length<MAX)S.sl.push([...DEF[S.sl.length]]);
+ S.n=Math.round(num(S.n,1,MAX,MAX));S.sel=Math.round(num(S.sel,0,S.n-1,0));S.s=num(S.s,.6,1.7,1);S.on=S.on!==false;S.toys=(Array.isArray(S.toys)?S.toys:[]).filter(k=>KEYS.includes(k));if(S.o&&typeof S.o==='object')S.o.act=Math.round(num(S.o.act,1,3,3))}
 const DEF=[['tamthe',11,'Bông'],['vang',3,'Mướp'],['xiem',8,'Miu'],['mun',21,'Đậu'],['anh',5,'Mochi']],MAX=5;
 let S={v:2,on:true,n:5,sel:0,sl:DEF.map(a=>[...a]),s:1,o:null,toys:['yarn','plant','mug','box']};
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -62,16 +68,16 @@ const CMD={power,toy,order:k=>order(k),opt(k,v){W.opt[k]=v??!W.opt[k];if(k==='na
  choose(id,i){S.sel=i;const s=S.sl[i];s[0]=id;s[1]=id==='x'?Math.random()*1e9|0:7;const c=W.cats.find(c=>c.slot===i&&!c.leaving);if(c){const a=c.st==='held'||c.st==='air'?null:{x:c.x,y:c.y,on:c.on,px:c.px,dir:c.dir};kill(c);S.on&&bring(i,a)}if(!S.on)return power(true);push()}};
 api.on('cmd',(n,...a)=>CMD[n]&&CMD[n](...a));
 /* vong lap: dung han khi tat meo hoac khi an vi toan man hinh */
-let fr=0,born=0,run=false,last=0,av=1/60,hidden=false;
+let dog=0,fr=0,born=0,run=false,last=0,av=1/60,hidden=false;
 function wake(){if(run||hidden)return;run=true;last=performance.now();requestAnimationFrame(loop)}
-function step(dt){plats(dt);const n=dt>1/55?2:1;for(let i=0;i<n;i++)W.step(dt/n);
- for(const c of[...W.cats]){if(c.gone){kill(c);continue}c.name=S.sl[c.slot][2];c.render(c.cx,dt,W);const z=W.S*c.g.size;c.el.style.transform=`translate3d(${c.x-E.BOX.ox*z}px,${c.y-E.BOX.oy*z}px,0)`;c.el.style.opacity=c.alpha}
+function step(dt){plats(dt);const n=dt>1/55?2:1;for(let i=0;i<n;i++)try{W.step(dt/n)}catch(e){report(e);for(const c of W.cats)if(!isFinite(c.x+c.y)){c.x=W.w/2;c.y=W.floor;c.on=null;c.task=null;c.st='sit';c.v=c.vx=c.vy=0}}
+ for(const c of[...W.cats]){if(c.gone){kill(c);continue}c.name=(S.sl[c.slot]||[])[2];try{c.render(c.cx,dt,W)}catch(e){report(e);c.task=null;c.st='sit';c.p={...E.POSE.sit};c.pv={};c.res={};c.add={}}const z=W.S*c.g.size;c.el.style.transform=`translate3d(${c.x-E.BOX.ox*z}px,${c.y-E.BOX.oy*z}px,0)`;c.el.style.opacity=c.alpha}
  for(const o of W.objs){if(o.fell>12&&o.home&&!W.plat(o.home[0])){const q=spot();if(q)o.home[0]=q.id}place(o)}lines();
  for(let i=marks.length;i--;){const k=marks[i],q=W.plat(k.id);k.t-=dt;if(k.t<0||!q){k.d.remove();marks.splice(i,1)}else k.d.style.transform=`translate(${q.ox+k.dx}px,${q.y+k.dy}px)`}aim();
  if(!S.on&&!W.cats.length)rest()}
 function rest(){run=false;for(const o of[...W.objs])W.drop(o);for(const k of marks.splice(0))k.d.remove();$('mn').hidden=true;$('th').setAttribute('d','');hot=false;api.send('idle')}
-function loop(n){if(!run||hidden){run=false;return}const r=Math.min(.05,(n-last)/1e3||.016);last=n;av+=(r-av)*.25;fr++;step(av);if(S.on&&!W.objs.length&&S.toys.length&&(born+=av)>.9){born=0;S.toys.forEach(put);push()}requestAnimationFrame(loop)}
+function loop(n){if(!run||hidden){run=false;return}const r=Math.min(.05,(n-last)/1e3||.016);last=n;av+=(r-av)*.25;fr++;try{step(av)}catch(e){report(e)}if((dog+=av)>3){dog=0;if(S.on&&W.cats.filter(c=>!c.leaving).length<S.n)sync()}if(S.on&&!W.objs.length&&S.toys.length&&(born+=av)>.9){born=0;S.toys.forEach(put);push()}requestAnimationFrame(loop)}
 api.on('hide',v=>{hidden=v;if(!v&&S.on)wake()});
 api.on('geom',(w,h)=>{W.w=w;W.floor=h});
-api.on('init',(d,w,h)=>{W.w=w;W.floor=h;W.mouse.x=w/2;W.mouse.y=h/2;if(d){S={...S,...d};if((d.v||1)<2){S.v=2;S.n=MAX;for(const k of['mug','box'])S.toys.includes(k)||S.toys.push(k)}while(S.sl.length<MAX)S.sl.push([...DEF[S.sl.length]])}W.S=S.s||1;if(S.o)Object.assign(W.opt,S.o);if(S.on)wake();sync();push()});
+api.on('init',(d,w,h)=>{W.w=w;W.floor=h;W.mouse.x=w/2;W.mouse.y=h/2;if(d&&typeof d==='object'){S={...S,...d};if((d.v||1)<2){S.v=2;S.n=MAX;for(const k of['mug','box'])S.toys.includes(k)||S.toys.push(k)}while(S.sl.length<MAX)S.sl.push([...DEF[S.sl.length]])}clean();W.S=S.s;if(S.o&&typeof S.o==='object')Object.assign(W.opt,S.o);if(S.on)wake();sync();push()});
 self.DEMO={W,S:()=>S,CMD,step,frames:()=>fr};api.send('ready');

@@ -1,9 +1,9 @@
 {
   "name": "meo-duoi-chuot",
   "productName": "Meo Duoi Chuot",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Mèo Đuổi Chuột: chú mèo sống trên màn hình máy tính",
-  "author": "Film Garden",
+  "author": "Minh Anh (Minhanh12o)",
   "private": true,
   "main": "src/main.js",
   "scripts": {
@@ -23,7 +23,7 @@
   "build": {
     "appId": "vn.filmgarden.meoduoichuot",
     "productName": "Meo Duoi Chuot",
-    "copyright": "Film Garden 2026",
+    "copyright": "© 2026 Minh Anh (Minhanh12o)",
     "electronLanguages": [
       "en-US",
       "vi"

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, nativeImage, shell, net, Notification } = require('electron');
 const path = require('path'), fs = require('fs');
 const ledges = require('./ledges'), reader = require('./windows');
 const mac = process.platform === 'darwin', win = process.platform === 'win32', KEY = 'Control+Alt+M';
@@ -13,7 +13,32 @@ const write = () => { try { fs.writeFileSync(file() + '.tmp', JSON.stringify(dat
 const on = () => data.state?.on !== false;
 /* ban portable giai nen ra thu muc tam, nen phai tro ve file .exe goc */
 const LOGIN = win ? { path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--hidden'] } : {};
-const sys = () => ({ auto: app.getLoginItemSettings(LOGIN).openAtLogin, fs: data.fs, mac });
+const sys = () => ({ auto: app.getLoginItemSettings(LOGIN).openAtLogin, fs: data.fs, mac, version: app.getVersion(), update: upd, checking, checked, errs: errs.slice(-8) });
+/* ---- loi: ghi vao file meo-loi.txt canh file cai dat de con xem lai ---- */
+const errs = [];
+function logErr(m) { m = String(m).slice(0, 1500); if (errs.includes(m)) return; errs.push(m); console.error(m);
+  try { const f = path.join(app.getPath('userData'), 'meo-loi.txt'); if (fs.existsSync(f) && fs.statSync(f).size > 200000) fs.renameSync(f, f + '.cu'); fs.appendFileSync(f, new Date().toISOString() + ' v' + app.getVersion() + ' ' + process.platform + '\n' + m + '\n\n'); } catch {}
+  setTimeout(ui, 0); }
+process.on('uncaughtException', e => logErr('main: ' + (e.stack || e)));
+/* ---- ban moi: hoi GitHub ban phat hanh moi nhat cua minhanh12o/meo-duoi-chuot ---- */
+const REPO = 'minhanh12o/meo-duoi-chuot', PAGE = `https://github.com/${REPO}/releases/latest`;
+let upd = null, checking = false, checked = false;
+const newer = (a, b) => { const p = s => String(s).replace(/^v/, '').split('.').map(n => parseInt(n) || 0); const x = p(a), y = p(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function check(loud) {
+  if (checking) return; checking = true; ui();
+  try {
+    const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'MeoDuoiChuot', Accept: 'application/vnd.github+json' } });
+    checked = true;
+    if (r.ok) { const j = await r.json(), v = String(j.tag_name || '').replace(/^v/, '');
+      if (newer(v, app.getVersion())) { const want = mac ? new RegExp(`Mac-${process.arch}.*\\.dmg$`) : /Windows.*\.exe$/, a = (j.assets || []).find(x => want.test(x.name));
+        const was = upd && upd.v; upd = { v, url: a ? a.browser_download_url : j.html_url, page: j.html_url };
+        if (was !== v && Notification.isSupported()) { const n = new Notification({ title: 'Mèo Đuổi Chuột có bản mới ' + v, body: 'Bấm để tải về.' }); n.on('click', () => openUpdate()); n.show(); } }
+      else upd = null; }
+    else if (loud && r.status !== 404) toOver('tip', 'Chưa kiểm tra được bản mới (mã ' + r.status + ').');
+  } catch (e) { if (loud) toOver('tip', 'Chưa kiểm tra được bản mới. Kiểm tra mạng rồi thử lại.'); }
+  checking = false; ui();
+}
+const openUpdate = () => { const u = upd ? upd.url : PAGE; if (/^https:\/\/github\.com\//.test(u)) shell.openExternal(u); };
 const toOver = (...a) => over && !over.isDestroyed() && over.webContents.send(...a);
 const toPanel = (...a) => panel && !panel.isDestroyed() && panel.webContents.send(...a);
 const ui = () => { if (data.state) toPanel('state', data.state, live, sys()); trayMenu(); };
@@ -31,7 +56,7 @@ function makeOverlay() {
   over.setAlwaysOnTop(true, mac ? 'floating' : 'screen-saver');
   if (mac) over.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
   over.setIgnoreMouseEvents(true);
-  over.webContents.on('render-process-gone', () => { if (!quitting) over.reload(); });
+  over.webContents.on('render-process-gone', (e, d) => { logErr('overlay crashed: ' + (d && d.reason)); if (!quitting) over.reload(); });
   over.loadFile(path.join(__dirname, 'overlay.html'));
   let skip = ''; if (win) { const b = over.getNativeWindowHandle(); skip = String(b.length === 8 ? b.readBigInt64LE() : b.readInt32LE()); }
   wins = reader(skip);
@@ -57,6 +82,7 @@ function trayMenu() {
   if (!tray) return;
   const s = data.state || { n: 1, o: {}, sl: [] }, names = (s.sl || []).slice(0, s.n).map(x => x[2] || 'Mèo').join(' và ');
   const m = Menu.buildFromTemplate([
+    ...(upd ? [{ label: `Có bản mới ${upd.v}: tải về`, click: openUpdate }, { type: 'separator' }] : []),
     { label: on() ? 'Đang chơi: ' + names : 'Mèo đang tắt', enabled: false },
     { label: on() ? 'Tắt mèo' : 'Bật mèo', accelerator: KEY, registerAccelerator: false, click: () => cmd('power', !on()) },
     { label: 'Cho mèo ngủ yên', type: 'checkbox', checked: !!s.o?.nap, enabled: on(), click: () => cmd('opt', 'nap') },
@@ -67,6 +93,8 @@ function trayMenu() {
     { label: 'Đồ chơi', enabled: on(), submenu: TOYS.map(([k, n]) => k === 'fish' ? { label: n, click: () => cmd('toy', k) } : { label: n, type: 'checkbox', checked: live.tool === k || live.live.includes(k), click: () => cmd('toy', k) }) },
     { label: 'Mở Nhà mèo…', click: () => openPanel() },
     ...(screen.getAllDisplays().length > 1 ? [{ label: 'Mèo ở màn hình', submenu: screen.getAllDisplays().map((d, i) => ({ label: `Màn hình ${i + 1} (${d.size.width}×${d.size.height})`, type: 'radio', checked: d.id === display().id, click: () => { data.display = d.id; store(); place(); } })) }] : []),
+    { type: 'separator' }, { label: `Mèo Đuổi Chuột ${app.getVersion()} · tác giả Minh Anh (Minhanh12o)`, enabled: false },
+    { label: 'Kiểm tra bản mới', click: () => check(true) },
     { type: 'separator' }, { label: 'Thoát hẳn', click: () => app.quit() }
   ]);
   tray.setContextMenu(m); tray.setToolTip(on() ? 'Mèo Đuổi Chuột: đang bật' : 'Mèo Đuổi Chuột: đang tắt');
@@ -98,7 +126,10 @@ ipcMain.on('idle', O(() => { over.setIgnoreMouseEvents(true); over.hide(); }));
 ipcMain.on('panel', O(t => openPanel(t)));
 ipcMain.on('tip', O(m => panel && !panel.isDestroyed() && panel.isVisible() ? toPanel('tip', m) : toOver('tip', m)));
 ipcMain.on('panelReady', P(() => ui()));
+ipcMain.on('err', (e, m) => logErr(m));
 ipcMain.on('cmd', P((n, ...a) => {
+  if (n === 'check') return check(true);
+  if (n === 'update') return openUpdate();
   if (n === 'opt' && a[0] === 'auto') { app.setLoginItemSettings({ openAtLogin: !!a[1], ...LOGIN }); ui(); return; }
   if (n === 'opt' && a[0] === 'fs') { data.fs = !!a[1]; store(); ui(); return; }
   if (['power', 'toy', 'order', 'opt', 'set', 'choose'].includes(n)) cmd(n, ...a);
@@ -109,11 +140,13 @@ app.on('activate', () => openPanel());
 app.on('window-all-closed', () => {});
 app.on('before-quit', () => { quitting = true; timers.forEach(clearInterval); wins?.stop(); clearTimeout(st); write(); globalShortcut.unregisterAll(); });
 app.whenReady().then(() => {
+  app.setAboutPanelOptions({ applicationName: 'Mèo Đuổi Chuột', applicationVersion: app.getVersion(), copyright: 'Tác giả: Minh Anh (Minhanh12o)', website: `https://github.com/${REPO}` });
+  setTimeout(() => check(false), 8000); timers.push(setInterval(() => check(false), 6 * 3600e3));
   app.setAppUserModelId('vn.filmgarden.meoduoichuot'); if (mac) app.dock?.hide(); else Menu.setApplicationMenu(null);
   load(); makeOverlay();
   tray = new Tray(icon(true)); if (!mac) tray.on('click', () => tray.popUpContextMenu()); trayMenu();
   if (!globalShortcut.register(KEY, () => cmd('power', !on()))) console.error('Phim tat dang bi ung dung khac dung');
-  timers = [setInterval(poll, 16), setInterval(look, mac ? 100 : 50)];
+  timers.push(setInterval(poll, 16), setInterval(look, mac ? 100 : 50));
   for (const e of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(e, () => { place(); trayMenu(); });
   if (!process.argv.includes('--hidden') && !app.getLoginItemSettings().wasOpenedAtLogin) openPanel();
 });

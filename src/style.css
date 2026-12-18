@@ -41,3 +41,7 @@ body.ov{background:transparent}.ct{position:absolute;left:0;top:0;pointer-events
 .mk{position:absolute;left:0;top:0;width:20px;height:26px;pointer-events:none;z-index:8980}.mk svg{animation:m 7s forwards;opacity:.9}
 @keyframes m{0%{clip-path:inset(0 0 100% 0)}4%{clip-path:inset(0)}70%{opacity:.9}100%{opacity:0}}
 .pet,.pet *{cursor:grab!important}.hold,.hold *{cursor:grabbing!important}
+
+.card{background:#fbeee2;border-radius:13px;padding:12px 14px;margin-bottom:4px}.card b{font:700 18px/1.2 "Baloo 2",sans-serif;display:block}.card small{color:var(--sub);font-size:13.5px}.card p{margin:8px 0;font-size:14px}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 .btn{width:auto;padding:0 16px;height:40px;font-size:15px}.btn2{height:40px;padding:0 14px;border-radius:11px;background:#fff;border:1.5px solid var(--line);font-weight:600;font-size:14px}
+.err{color:#a3341b}.ub{display:block;width:100%;height:40px;background:#2f9e5b;color:#fff;font-weight:600;font-size:14px;flex:none}
