@@ -90,7 +90,9 @@ W.inBox=function(o){return this.cats.filter(c=>c.task&&c.task.o===o&&/^(box|boxh
 W.boxFor=function(c,k){let b=null;for(const o of this.objs){if(!o.fu||!/^(box|bigbox)$/.test(o.k)||o.held||o.on!==null)continue;if(k==='boxpush'&&o.k!=='box')continue;
  if((k==='box'||k==='boxhide')&&this.inBox(o).length>=o.fu.cap)continue;if(!b||abs(o.x-c.x)<abs(b.x-c.x))b=o}return b};
 const users=(W,o,k)=>W.cats.filter(c=>c.task&&c.task.o===o&&(!k||c.task.k===k));
-W.bowl=function(c){let b=null;for(const o of this.objs)if(o.k==='bowl'&&!o.held&&o.on===null&&o.food>.02&&users(this,o,'eatbowl').filter(q=>q!==c).length<2&&(!b||abs(o.x-c.x)<abs(b.x-c.x)))b=o;return b};
+W.clearSpot=function(x,half){const fl=this.objs.filter(o=>o.fu&&!o.fu.wall&&!o.held&&o.on==null),z=this.S*this.TS,cl=p=>p<half*.6||p>this.w-half*.6?-1e9:Math.min(1e4,...fl.map(o=>Math.abs(o.x-p)-o.fu.w/2*z));let bp=x,bc=cl(x);if(bc>=half)return x;for(let d=6;d<this.w;d+=6)for(const p of[x-d,x+d]){const c=cl(p);if(c>=half)return p;if(c>bc){bc=c;bp=p}}return bp};
+const duaAt=(W,o)=>W.cats.some(q=>q.dua&&q.task&&(q.task.k==='eatbowl'||q.task.k==='duacall'&&q.task.ph===3)&&(q.task.o===o||W.oanh&&W.oanh.bowl===o));
+W.bowl=function(c){let b=null;for(const o of this.objs)if(o.k==='bowl'&&!o.held&&o.on===null&&o.food>.02&&(c&&c.dua||!duaAt(this,o))&&users(this,o,'eatbowl').filter(q=>q!==c).length<2&&(!b||abs(o.x-c.x)<abs(b.x-c.x)))b=o;return b};
 W.bedFor=function(c){let b=null;for(const o of this.objs)if(o.fu&&(o.fu.den||o.fu.bed)&&!o.held&&o.on===null&&users(this,o).filter(q=>q!==c&&/gosleep|cozy/.test(q.task.k)).length<o.fu.cap&&
  (o.fu.bed?this.route(c,c.on,'f'+o.id+'_0')!==undefined:true)&&(!b||abs(o.x-c.x)-(o.fu.den?60:0)<abs(b.x-c.x)-(b.fu.den?60:0)))b=o;return b};
 W.feed=function(x){let o=this.objs.find(o=>o.k==='bowl');if(!o)o=this.furn('bowl',x!=null?x:this.w*.45,this.floor-30);o.food=5;
@@ -118,8 +120,8 @@ W.homeW=function(c,w){const z=c.z(this),has=k=>this.objs.some(o=>o.k===k&&!o.hel
 const lerp=(a,b,t)=>a+(b-a)*t;
 const T2={
  eatbowl(T,dt,W,z){const o=T.o||(T.o=W.bowl(this));if(!o||!W.objs.includes(o)||o.held||o.on!==null)return true;
-  if(T.ph===0){if(T.s==null){T.s=this.x<o.x?-1:1;if(users(W,o,'eatbowl').some(q=>q!==this&&q.task.s===T.s))T.s=-T.s}const a=this.nav(W,dt,o.x+T.s*30*z,null,6*z);if(a==='no')return true;if(a===true){T.ph=1;this.dir=-T.s;this.set('eat')}return false}
-  this.dir=-T.s;if(this.st!=='eat')this.set('eat');const n=this.need,e=min(dt*.1*clamp((W.tspeed||1)/30,1,8),o.food,max(0,1-n.food));n.food+=e;o.food-=e;
+  if(T.ph===0){if(T.s==null){T.s=this.x<o.x?-1:1;if(users(W,o,'eatbowl').some(q=>q!==this&&q.task.s===T.s))T.s=-T.s}const ex=W.eatX?W.eatX(this,o,T.s,z):o.x+T.s*30*z,a=this.nav(W,dt,ex,null,6*z);if(a==='no')return true;if(a===true){T.ph=1;T.ex=ex;this.dir=-T.s;this.set('eatb')}return false}
+  this.x+=(T.ex-this.x)*min(1,dt*8);this.v=0;this.dir=-T.s;if(this.st!=='eatb')this.set('eatb');const n=this.need,e=min(dt*.1*clamp((W.tspeed||1)/30,1,8),o.food,max(0,1-n.food));n.food+=e;o.food-=e;
   if(n.food>.97||o.food<=0){this.emit('heart');this.set('lickf');T.ph=2}return T.ph===2},
  beg(T,dt,W,z){const m=W.mouse;if(T.ph===0){const a=this.nav(W,dt,clamp(m.x,40*z,W.w-40*z),this.on,70*z);if(a===true||a==='no'||T.t>5){T.ph=1;this.emit('food')}return false}
   if(this.act('meow',dt,z,T)){if(this.r()<.5&&!T.again){T.again=1;T.go=0;this.emit('food');return false}return true}return false},
@@ -155,12 +157,13 @@ const T2={
    if(this.t>T.d){T.ph=3;this.v=0;this.set('sit')}return false}
   if(!T.out){T.out=1;this.spring(o.x+T.side*(hw+34*z),W.floor,0,null);this.aim.h=52*z;return false}if(/crouch|air/.test(this.st))return false;this.inside=null;return true},
  post(T,dt,W,z){const o=T.o||(T.o=W.objs.find(o=>o.k==='post'&&!o.held&&o.on===null));if(!o||!W.objs.includes(o))return true;const hw=o.fu.sw*W.S*W.TS;if(T.side==null)T.side=this.x<o.x?-1:1;
-  if(T.ph===0){const a=this.nav(W,dt,o.x+T.side*(hw+15*z),null,6*z);if(a==='no')return true;if(a===true){T.ph=1;this.dir=-T.side;this.set('scratch');o.wob=1}return false}
-  this.dir=-T.side;if(this.st!=='scratch')this.set('scratch');if(this.t>3.6*this.K){if(this.r()<.45){this.task={k:'perchf',ph:0,t:0,n:0,sid:'f'+o.id+'_0',a:'loaf',d:4+this.r()*4};return false}return true}return false},
+  if(T.ph===0){const a=this.nav(W,dt,o.x+T.side*(hw+15*z),null,6*z);if(a==='no')return true;if(a===true){T.ph=1;this.dir=-T.side;this.set('scratch');o.wob=1;T.px=o.x+T.side*(7*W.S*W.TS+(this.dua?29:24)*z)}return false}
+  this.x+=(T.px-this.x)*min(1,dt*10);this.v=0;this.dir=-T.side;if(this.st!=='scratch')this.set('scratch');o.wob=Math.max(o.wob||0,.35);if(W.fluff&&this.r()<dt*7)W.fluff(o.x+T.side*7*W.S*W.TS,this.y-(this.dua?52:66)*z+this.r()*14*z,z);if(this.t>3.6*this.K){if(this.r()<.45){this.task={k:'perchf',ph:0,t:0,n:0,sid:'f'+o.id+'_0',a:'loaf',d:4+this.r()*4};return false}return true}return false},
  tunnel(T,dt,W,z){const o=T.o||(T.o=W.objs.find(o=>o.k==='tunnel'&&!o.held&&o.on===null));if(!o||!W.objs.includes(o))return true;const hw=o.fu.w/2*W.S*W.TS;if(T.side==null)T.side=this.x<o.x?-1:1;
   if(T.ph===0){const a=this.nav(W,dt,o.x+T.side*(hw+12*z),null,8*z);if(a==='no')return true;if(a===true){T.ph=1;this.inside=o}return false}
-  if(T.ph===2){this.brake(dt,z);if(this.st!=='tunnel')this.set('tunnel');if(this.t>(T.w||(T.w=1+this.r()*2.4))){T.ph=3}return false}
-  const tx=T.ph===1?o.x+T.side*4*z:o.x-T.side*(hw+26*z);const inT=abs(this.x-o.x)<hw;this.drive(tx-this.x,dt,z,0,inT);
+  if(T.pk==null)T.pk=this.r()<.55;
+  if(T.ph===2){this.brake(dt,z);this.v=0;const want=T.pk?(this.dua?'loaf':'tunnel'):'tunnel';if(this.st!==want){this.set(want);if(T.pk)this.dir=-T.side}if(this.t>(T.w||(T.w=T.pk?2.5+this.r()*3:1+this.r()*2.4))){T.ph=3}return false}
+  const tx=T.ph===1?(T.pk?o.x-T.side*(69*W.S*W.TS-(this.dua?18:14)*z):o.x+T.side*4*z):o.x-T.side*(hw+40*z);const inT=abs(this.x-o.x)<hw+60*z;this.drive(tx-this.x,dt,z,0,inT);
   if(abs(tx-this.x)<6*z){if(T.ph===1){T.ph=2;this.t=0}else{this.inside=null;return true}}return false},
  mousey(T,dt,W,z){const o=W.obj('mouse');if(!o||o.held)return true;
   if(T.ph===0){if(o.on===undefined&&!o.grab)return T.t>4;if(o.grab&&o.grab!==this)return true;const a=this.nav(W,dt,o.x,o.on==='wall'?null:o.on,10*z);if(a==='no')return true;

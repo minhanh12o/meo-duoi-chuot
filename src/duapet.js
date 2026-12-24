@@ -19,7 +19,8 @@ Cat.prototype.render=function(c,dt,W){if(!this.dua)return R0.call(this,c,dt,W);
  if(this.say)this.say.t-=dt;
  const st={t:T,eye:'open',mouth:0,paw:0,tilt:0,ph:this.ph||0};
  if(s==='move'||s==='wheelrun'){st.side=1;st.pose=this.low?'crouch':'walk';st.run=clamp((sp-130)/90,0,1)}
- else if(s==='scratch'){st.side=1;st.pose='reach';st.eye='happy'}
+ else if(s==='scratch'){st.side=1;st.pose='stand';st.eye='happy'}
+ else if(s==='hug'){st.pose='belly';st.kick=(this.t||0)*4.4;st.eye='happy'}
  else if(s==='air'||s==='swipe'){st.side=1;st.pose='jump';st.eye='big'}
  else if(s==='tunnel'||this.low&&this.inside&&this.inside.k==='tunnel'){st.side=1;st.pose='crawl';st.ph=this.ph||0}
  else if(/crouch|wiggle|stalk|pounce|tunnel/.test(s)){st.side=1;st.pose='crouch';st.eye='big'}
@@ -44,8 +45,12 @@ Cat.prototype.render=function(c,dt,W){if(!this.dua)return R0.call(this,c,dt,W);
  c.restore()};
 
 /* ---- Dua khong an bat chung: doi la goi Oanh ---- */
-const B0=World.prototype.bowl;World.prototype.bowl=function(c){return c&&c.dua?null:B0.call(this,c)};
-const N0=World.prototype.needPick;World.prototype.needPick=function(c){if(c.dua&&c.need){const n=c.need;if(n.food<.5&&!(this.oanh&&this.oanh.cat!==c)){c.do('duacall');return true}}return N0.call(this,c)};
+const B0=World.prototype.bowl;World.prototype.bowl=function(c){const b=B0.call(this,c);return c&&c.dua&&b&&b.food<.4?null:b};
+/* cho an: meo thuong dung canh bat, dau chui vao bat; Dua quay mat ra, ngoi ngay sau bat */
+World.prototype.eatX=function(c,o,s,z){if(c.dua)shoo(this,c,o,z);return c.dua?o.x:o.x+s*(23*this.S*this.TS+4*z)};
+/* boss Dua toi bat thi meo khac phai tranh ra */
+function shoo(W,c,o,z){for(const q of W.cats)if(q!==c&&q.task&&q.task.k==='eatbowl'&&q.task.o===o){const s=q.x<o.x?-1:1;q.task={k:'stroll',ph:0,t:0,x:clamp(o.x+s*210*z,40*z,W.w-40*z),s:null};q.mode='free';q.emit('dizzy')}}
+const N0=World.prototype.needPick;World.prototype.needPick=function(c){if(c.dua&&c.need){const n=c.need;if(n.food<.5){if(this.bowl(c)){c.do('eatbowl');return true}if(!(this.oanh&&this.oanh.cat!==c)){c.do('duacall');return true}}}return N0.call(this,c)};
 const H0=World.prototype.homeW;World.prototype.homeW=function(c,w){H0.call(this,c,w);if(c.dua&&c.on==null)w('potsit',1.2)};
 World.prototype.callOanh=function(c){if(!c||!c.dua||c.leaving)return;if(c.task&&c.task.k==='duacall')return;c.task=null;c.inside=null;c.mode='free';c.do('duacall')};
 
@@ -57,8 +62,8 @@ const T3={
   const o=W.oanh;if(!o||o.cat!==this)return true;
   if(T.ph===2){this.dir=o.x<this.x?-1:1;if(o.st==='run'&&(T.w+=dt)>5.5){T.w=0;this.calls++;this.callT=2.4;this.callP=this.calls%3===1;say(this,CALL[(this.calls-1)%3],'cat','meow')}
    if(o.st==='serve'){T.ph=3;T.s=null}return T.t>60}
-  if(T.ph===3){const d=o.bowl;if(!d||!W.objs.includes(d)){o.st='bye';o.t=0;return true}if(!T.at){if(T.s==null){T.s=this.x<d.x?-1:1;if(Math.abs(d.x+T.s*30*z-o.x)<40*z)T.s=-T.s}const a=this.nav(W,dt,d.x+T.s*30*z,null,6*z);if(a==='no'){o.st='bye';o.t=0;return true}if(a!==true)return false;T.at=1;this.dir=-T.s}
-   if(this.st!=='eat')this.set('eat');this.dir=-T.s;const e=min(dt*.12*clamp((W.tspeed||1)/30,1,8),max(0,1-n.food));n.food=min(1,n.food+e);d.food=max(0,d.food-e);
+  if(T.ph===3){const d=o.bowl;if(!d||!W.objs.includes(d)){o.st='bye';o.t=0;return true}if(!T.at){if(T.s==null){T.s=this.x<d.x?-1:1}const a=this.nav(W,dt,d.x,null,6*z);if(a==='no'){o.st='bye';o.t=0;return true}if(a!==true)return false;T.at=1;this.dir=-T.s;shoo(W,this,d,z)}
+   this.x+=(d.x-this.x)*min(1,dt*8);this.v=0;if(this.st!=='eatb')this.set('eatb');const e=min(dt*.12*clamp((W.tspeed||1)/30,1,8),max(0,1-n.food));n.food=min(1,n.food+e);d.food=max(0,d.food-e);
    if(n.food>.97){this.set('sit');say(this,L.yum,'cat','meow');for(let i=0;i<3;i++)this.emit('heart');W.duaLove=min(1,(W.duaLove||0)+.15);o.st='bye';o.t=0;T.ph=4;this.t=0}return false}
   return this.t>2.5},
  potsit(T,dt,W,z){if(this.on!=null)return true;if(!T.go){if(!this.brake(dt,z))return false;T.go=1;this.set('sit');this.pot=1;if(Math.random()<.6)say(this,L.pot,'cat')}if(this.t>(T.d||(T.d=5+Math.random()*4))){this.pot=0;return true}return false}};
