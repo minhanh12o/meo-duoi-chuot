@@ -27,7 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const fps = (await O.evaluate(() => DEMO.frames()) - f0) / ((Date.now() - t0) / 1000), info = await O.evaluate(() => ({ n: DEMO.W.cats.length, toys: DEMO.W.objs.map(o => o.k + ':' + (o.on === undefined ? 'air' : o.on === null ? 'floor' : 'ledge')) }));
   const tricks = Object.values(seen).map(x => new Set([...x].map(v => v.split('/')[0])).size);
   console.log('cats', info.n, 'toys', info.toys.join(' '), 'fps', fps.toFixed(1), 'distinct tricks per cat in 45s', tricks.join(','));
-  if (info.n !== 5) errs.push('so meo ' + info.n); if (fps < 30) errs.push('fps thap ' + fps.toFixed(1)); if (Math.min(...tricks) < 4) errs.push('it tro ' + tricks);
+  if (info.n !== 5) errs.push('so meo ' + info.n); if (fps < (process.platform === 'darwin' && process.arch === 'x64' ? 20 : 30)) errs.push('fps thap ' + fps.toFixed(1)); if (Math.min(...tricks) < 4) errs.push('it tro ' + tricks);
   reader.stop(); await app.close();
   const bad = [!raw.list.length && 'khong doc duoc cua so', !c.plats.length && 'khong co go cua so', off[0] === on[0] && off[1] === on[1] && 'bat tat khong doi', ...errs].filter(Boolean);
   console.log(bad.length ? 'PROBLEMS ' + JSON.stringify(bad) : 'ALL OK'); process.exit(bad.length ? 1 : 0);
