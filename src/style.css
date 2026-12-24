@@ -52,3 +52,6 @@ body.ov{background:transparent}.ct{position:absolute;left:0;top:0;pointer-events
 .pers{display:flex;flex-wrap:wrap;gap:6px}
 #fu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#fu .fc{background:#fbeee2;border-radius:13px;min-height:104px;font-weight:600;font-size:14px;display:grid;justify-items:center;align-content:center;gap:4px;border:2.5px solid transparent;padding:6px 4px;text-align:center;line-height:1.25}#fu button.fc:hover{background:#ffe0c4}#fu [aria-pressed=true]{border-color:#2f9e5b;background:#fff}#fu svg{height:52px;width:72px}
 .pm{display:flex;gap:6px}.pm button{width:40px;height:32px;border-radius:9px;background:#fff;font-weight:700;font-size:18px;box-shadow:0 0 0 1.5px var(--line)}.pm button:hover{background:#ffe0c4}
+
+.say{position:fixed;left:0;top:0;z-index:9100;background:#fff;color:#2b2036;border-radius:14px;padding:6px 12px;font:700 15px/1.3 "Be Vietnam Pro",sans-serif;box-shadow:0 0 0 2.5px #2b2036,0 6px 16px #0003;max-width:300px;width:max-content;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
+.say.on{opacity:1}.say.g{background:#ffe9e4}.say::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:7px solid transparent;border-top:8px solid #2b2036}
