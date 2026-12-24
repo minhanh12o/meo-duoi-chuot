@@ -80,12 +80,12 @@ function oanh(g,s){g.translate(180,392);const t=s.t||0,run=s.pose==='run',kn=s.p
  g.fillStyle=O.H;for(const k of[-1,1]){g.beginPath();g.moveTo(k*62,-6);g.quadraticCurveTo(k*72,50,k*58,92);g.lineTo(k*48,70);g.quadraticCurveTo(k*54,30,k*50,-4);g.closePath();g.fill()}
  g.restore()}
 /* ---- Dua nhin nghieng: di, chay, nhay, rinh, nam ---- */
-function side(g,s){const t=s.t||0,P=s.pose,run=s.run||0;let by=P==='crouch'?18:P==='loaf'?36:0;
- g.translate(180,292);if(P==='jump'){g.translate(0,-30);g.rotate(-.16)}
- const A=P==='walk'?.42+run*.38:0,ph=s.ph||0,tw=sin(t*2.2)*8;
+function side(g,s){const t=s.t||0,P=s.pose,run=s.run||0;let by=P==='crouch'?18:P==='loaf'?36:P==='crawl'?40:0;
+ g.translate(180,292);if(P==='jump'){g.translate(0,-30);g.rotate(-.16)}if(P==='reach'){g.translate(-50,-6);g.rotate(-.95)}
+ const A=P==='walk'||P==='crawl'?.42+run*.38:0,ph=s.ph||0,tw=sin(t*2.2)*8;
  L(g,C.G,22,()=>{g.moveTo(-90,-92+by);g.quadraticCurveTo(-142,-104+by,-134+tw,-158+by)});L(g,C.GDD,22,()=>{g.moveTo(-135+tw,-148+by);g.lineTo(-134+tw,-158+by)});
  const lg=(x,a,len,col)=>{g.save();g.translate(x,-60+by);g.rotate(a);RR(g,-12,-6,24,len,12,col);E(g,0,len-4,13,8,C.W);g.restore()};
- const ll=P==='crouch'?42:P==='jump'?56:60,ja=P==='jump';
+ const ll=P==='crouch'?42:P==='crawl'?24:P==='jump'?56:60,ja=P==='jump';
  if(P!=='loaf'){lg(-50,ja?.9:sin(ph)*A,ll,C.GD);lg(58,ja?-.9:sin(ph+PI)*A,ll,C.GD)}
  E(g,0,-84+by,98,48,C.G);E(g,14,-56+by,72,20,C.W);
  L(g,C.GD,7,()=>{for(const x of[-52,-22,8,36]){g.moveTo(x,-130+by);g.quadraticCurveTo(x+8,-112+by,x+2,-98+by)}});

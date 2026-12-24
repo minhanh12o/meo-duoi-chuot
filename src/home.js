@@ -31,7 +31,13 @@ const GR={play:'yarn hug ball mousey push laser hunt wand bfly zoom spin hop tri
 for(const k in GR)GR[k]=new Set(GR[k].split(' '));
 const pers=c=>PERS[c.pers]||PERS.nghich;
 
-Cat.prototype.pw=function(k){const P=pers(this),n=this.need;let m=1;for(const g in P.g)if(GR[g].has(k))m*=P.g[g];
+/* do moi: choi 2-3 lan roi chan, lat sau quay lai */
+const NOVK={climb:'tree',shelfhop:'shelf',wheel:'wheel',post:'post',tunnel:'tunnel',cozy:'bed',box:'box',boxhide:'box',boxtop:'box',boxpush:'box',tent:'tent',housepeek:'house',roof:'house',ball:'ball',mousey:'mouse',yarn:'yarn',hug:'yarn',plant:'plant',mug:'mug'};
+const used=(c,kind,now)=>{const f=(c.fun||{})[kind];return f?max(0,f.n-(now-f.t)/150):0};
+World.prototype.nov=function(c,k){const kind=NOVK[k];if(!kind)return 1;const now=this.T||0,n=used(c,kind,now);if(n>=3)return .12;if(n>=2)return .6;const o=this.objs.find(o=>o.k===kind&&o.born!=null);return o&&now-o.born<600?3.2:1};
+const D0=Cat.prototype.do;Cat.prototype.do=function(k){D0.call(this,k);const kind=NOVK[k],W=this.W;if(kind&&W){const now=W.T||0,m=this.fun||(this.fun={});m[kind]={n:used(this,kind,now)+1,t:now}}};
+const WS0=World.prototype.step;World.prototype.step=function(dt){this.T=(this.T||0)+dt;return WS0.call(this,dt)};
+Cat.prototype.pw=function(k,W){const P=pers(this),n=this.need;let m=(W||this.W)&&(W||this.W).nov?(W||this.W).nov(this,k):1;for(const g in P.g)if(GR[g].has(k))m*=P.g[g];
  if(n){if(n.food<.3&&GR.play.has(k))m*=.5;if(n.energy<.3){if(GR.play.has(k))m*=.35;if(GR.rest.has(k))m*=1.6}}return m};
 Cat.prototype.pf=function(){const n=this.need;if(n&&n.food<.05)return 0;return(pers(this).follow||1)*(n&&n.energy<.2?.3:1)};
 
@@ -105,7 +111,7 @@ W.needPick=function(c){const n=c.need;if(!n)return false;const P=pers(c),r=c.r,b
 W.homeW=function(c,w){const z=c.z(this),has=k=>this.objs.some(o=>o.k===k&&!o.held&&o.on!==undefined),free=k=>this.objs.some(o=>o.k===k&&!o.held&&o.on===null&&!users(this,o).some(q=>q!==c));
  const tree=this.objs.find(o=>o.k==='tree'&&!o.held&&o.on===null);w('climb',tree&&this.route(c,c.on,'f'+tree.id+'_2')!==undefined?2:0);
  w('shelfhop',this.plats.some(q=>q.f&&q.o.k==='shelf'&&this.route(c,c.on,q.id)!==undefined)?2.4:0);
- w('wheel',free('wheel')?1.8:0);w('post',free('post')?1.5:0);w('tunnel',free('tunnel')?1.5:0);w('cozy',this.objs.some(o=>o.fu&&o.fu.bed&&!o.held&&o.on===null&&!users(this,o).some(q=>q!==c))?1.1:0);
+ w('wheel',free('wheel')?1.8:0);w('tent',free('tent')?1.7:0);w('housepeek',free('house')?1.3:0);w('roof',this.objs.some(o=>o.k==='house'&&!o.held&&o.on===null&&this.route(c,c.on,'f'+o.id+'_0')!==undefined)?1:0);w('post',free('post')?1.5:0);w('tunnel',free('tunnel')?1.5:0);w('cozy',this.objs.some(o=>o.fu&&o.fu.bed&&!o.held&&o.on===null&&!users(this,o).some(q=>q!==c))?1.1:0);
  w('ball',has('ball')?2.2:0);w('mousey',has('mouse')?2:0)};
 
 /* ---- tro moi ---- */
@@ -129,6 +135,9 @@ const T2={
   if(T.ph===2){this.dir=-T.side;this.set('move');this.v=-T.side*80*z;this.x+=this.v*dt;this.ph+=abs(this.v)*dt/z/55;if((this.x-o.x)*T.side<=2){this.x=o.x;this.v=0;this.set('sleep');T.bed=1;T.ph=3}return false}
   if(T.ph===3){this.x=o.x;if(this.st!=='sleep')this.set('sleep');if(awake()){T.ph=4;this.set('stretch')}return false}
   if(this.st==='stretch'&&this.busy())return false;this.dir=T.side;this.set('move');this.v=T.side*90*z;this.x+=this.v*dt;this.ph+=abs(this.v)*dt/z/55;if((this.x-o.x)*T.side>hw+14*z){this.inside=null;this.v=0;return true}return false},
+ tent(T,dt,W,z){return den.call(this,'tent',T,dt,W,z)},
+ housepeek(T,dt,W,z){return den.call(this,'house',T,dt,W,z)},
+ roof(T,dt,W,z){const o=W.objs.find(o=>o.k==='house'&&!o.held&&o.on===null);if(!o)return true;this.task={k:'perchf',ph:0,t:0,n:0,sid:'f'+o.id+'_0',d:5+this.r()*6};return false},
  cozy(T,dt,W,z){const o=T.o||(T.o=W.objs.find(o=>o.fu&&o.fu.bed&&!o.held&&o.on===null));if(!o||!W.objs.includes(o))return true;const id='f'+o.id+'_0';
   if(T.ph===0){const a=this.nav(W,dt,o.x,id,10*z);if(a==='no')return true;if(a===true){T.ph=1;T.a=['knead','loaf','groom','flop'][this.r()*4|0];T.d=5+this.r()*5}return false}
   if(this.on!==id)return true;return this.act(T.a,dt,z,T)},
@@ -159,11 +168,17 @@ const T2={
   if(T.ph===1){if(o.grab!==this)return true;const a=this.nav(W,dt,T.tx,this.on,12*z,1);if(a!==false||T.t>7){o.grab=null;o.carry=0;o.on=undefined;o.vy=-160;o.vx=this.dir*140;T.ph=2;this.set('wiggle');this.t=0}return false}
   if(T.ph===2){if(this.t<.7)return false;T.ph=3;this.dir=o.x<this.x?-1:1;this.spring(o.x,this.y,1);return false}
   return!/crouch|air/.test(this.st)}};
+function den(kind,T,dt,W,z){const o=T.o||(T.o=W.objs.find(o=>o.k===kind&&!o.held&&o.on===null));if(!o||!W.objs.includes(o)||o.held||o.on!==null){this.inside=null;return true}
+ const hw=o.fu.sw*W.S*W.TS;if(T.side==null)T.side=this.x<o.x?-1:1;const out=o.x+T.side*(hw+16*z),seat=o.x+T.side*30*z;
+ if(T.ph===0){if(W.cats.some(c=>c!==this&&c.inside===o))return true;const a=this.nav(W,dt,out,null,7*z);if(a==='no')return true;if(a===true){T.ph=1;this.inside=o}return false}
+ if(T.ph===1){this.dir=-T.side;this.set('move');this.v=-T.side*80*z;this.x+=this.v*dt;this.ph+=abs(this.v)*dt/z/55;if((this.x-seat)*T.side<=0){this.x=seat;this.v=0;T.ph=2;this.t=0;T.a=['loaf','sit','loaf','blink'][this.r()*4|0];T.d=7+this.r()*8;if(this.need&&this.need.energy<.5)T.a='sleep'}return false}
+ if(T.ph===2){this.x=seat;this.dir=-T.side;if(this.st!==T.a)this.set(T.a);if(T.a==='sleep'&&this.r()<dt*.6)this.emit('z');if(this.t>T.d){T.ph=3;this.set('stretch')}return false}
+ if(this.st==='stretch'&&this.busy())return false;this.dir=T.side;this.set('move');this.v=T.side*90*z;this.x+=this.v*dt;this.ph+=abs(this.v)*dt/z/55;if((this.x-o.x)*T.side>hw+14*z){this.inside=null;this.v=0;return true}return false}
 const R0=Cat.prototype.run;Cat.prototype.run=function(T,dt,W,z){const f=T2[T.k];return f?f.call(this,T,dt,W,z):R0.call(this,T,dt,W,z)};
 DUR.sad=6;
 
 /* tro moi co the bam tu bang */
-const NEW=[['climb','Leo cây cào'],['shelfhop','Nhảy lên kệ'],['wheel','Chạy bánh xe'],['post','Cào trụ móng'],['tunnel','Chui ống'],['cozy','Nằm ổ đệm'],['gosleep','Đi ngủ'],['eatbowl','Ra bát ăn'],['ball','Đá bóng chuông'],['mousey','Tha chuột bông'],['beg','Đòi ăn']];
+const NEW=[['tent','Chui lều, thò đầu ra'],['housepeek','Vào nhà gỗ ngó ra'],['roof','Lên mái nhà gỗ'],['climb','Leo cây cào'],['shelfhop','Nhảy lên kệ'],['wheel','Chạy bánh xe'],['post','Cào trụ móng'],['tunnel','Chui ống'],['cozy','Nằm ổ đệm'],['gosleep','Đi ngủ'],['eatbowl','Ra bát ăn'],['ball','Đá bóng chuông'],['mousey','Tha chuột bông'],['beg','Đòi ăn']];
 for(const t of NEW)if(!E.TRICKS.some(q=>q[0]===t[0]))E.TRICKS.push(t);
 Object.assign(E,{FU,PERS});
 })(typeof window!=='undefined'?window:globalThis);
