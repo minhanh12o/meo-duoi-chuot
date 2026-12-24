@@ -18,7 +18,8 @@ jobs:
           gh release view $T >/dev/null 2>&1 || gh release create $T --draft --target $GITHUB_SHA --title "Mèo Đuổi Chuột ${T#v}" --notes "Tác giả: Minh Anh (Minhanh12o)"
   mac:
     needs: draft
-    runs-on: macos-26
+    # may Mac ARM cua GitHub hay qua tai, dung may Intel (van dong goi ca ban arm64 va x64)
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
           for a in dist/mac*/*.app; do echo "$a"; codesign --verify --deep --strict --verbose=2 "$a"; codesign -dv "$a" 2>&1 | grep -E "Signature|Identifier"; done
           hdiutil attach -nobrowse dist/*arm64*.dmg && ls -la /Volumes/*/
       - name: Chay thu
-        run: node smoke.js "$(ls -d "$PWD"/dist/mac-arm64/*.app)/Contents/MacOS/Meo Duoi Chuot"
+        run: d=dist/mac; [ "$(uname -m)" = arm64 ] && d=dist/mac-arm64; node smoke.js "$(ls -d "$PWD"/$d/*.app)/Contents/MacOS/Meo Duoi Chuot"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac, path: 'dist/*.dmg' }
